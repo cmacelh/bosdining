@@ -57,6 +57,7 @@ export interface NewsDiagnostics {
   droppedUnmatched: number;
   droppedClosed: number;
   droppedUpcoming: number;
+  droppedEstablished: number;
   fallbackUsed: number;
   stories: { publisher: string; title: string; ageDays: number; opening: boolean; candidates: number }[];
 }
@@ -114,7 +115,12 @@ const CLOSING_RE = /\b(clos(e|es|ed|ing|ure)|shutter(s|ed|ing)?|will not reopen|
 const ROUNDUP_RE =
   /(openings|new restaurants|heatmap|hottest|where to eat|best new|top \d+ new|new (bars|spots)|restaurants to try)/i;
 export const UPCOMING_RE =
-  /(opening date:|slated to open|expected to open|set to open|plans? to open|aims? to open|will open|coming soon|is coming to|later this (year|month|season)|next (year|month|spring|summer|fall|winter)|in (early |late )?20(2[7-9]|3\d)|(spring|summer|fall|winter) 20(2[7-9]|3\d)|liquor license|proposed)/i;
+  /(opening date:|slated to (open|debut)|expected to (open|debut)|set to (open|debut)|plans? to (open|bring|debut|launch)|aims? to open|will open|coming soon|is coming to|is moving into|moving into|later this (year|month|season)|next (year|month|spring|summer|fall|winter)|in (early |late )?20(2[7-9]|3\d)|(spring|summer|fall|winter) 20(2[7-9]|3\d)|liquor license|proposed)/i;
+/** Established places that show up in roundups for a residency, menu change or anniversary. */
+export const ESTABLISHED_RE =
+  /(\b\d+(st|nd|rd|th)\s+anniversary|happy \d+(st|nd|rd|th)|\b(\w+|\d+) years in\b|longtime staple|\bstaple\b.*\b(since|years)|celebrating the milestone)/i;
+/** Roundup sub-sections whose entries aren't new openings. */
+const SKIP_GROUP_RE = /(older restaurants|doing new things|looking ahead|coming soon|closings?|farewell|anniversar)/i;
 export const OPEN_NOW_RE = /(now open|has opened|opened (its doors|on|in|last|this|earlier)|officially open|is open|soft[- ]opened|debuted)/i;
 
 const GENERIC_HEADING_RE =
@@ -162,16 +168,21 @@ export function nameFromTitle(title: string): string | null {
 }
 
 /** Split article HTML into (heading, section text) pairs using h2/h3 headings. */
-export function sectionsFromHtml(html: string): { heading: string; text: string }[] {
+export function sectionsFromHtml(html: string): { heading: string; text: string; group: string }[] {
   const parts = html.split(/<h[23][^>]*>/i);
-  const out: { heading: string; text: string }[] = [];
+  const out: { heading: string; text: string; group: string }[] = [];
+  // Most recent generic section heading ("Older Restaurants Doing New Things", "Looking Ahead", ...)
+  let group = "";
   for (const part of parts.slice(1)) {
     const [headHtml, ...rest] = part.split(/<\/h[23]>/i);
     const heading = stripTags(headHtml ?? "");
     const text = stripTags(rest.join(" ")).slice(0, 1500);
-    if (heading && heading.length >= 2 && heading.length <= 60 && !JUNK_HEADING_RE.test(heading) && !/[?]$/.test(heading)) {
-      out.push({ heading, text });
+    if (!heading || heading.length < 2 || heading.length > 60 || JUNK_HEADING_RE.test(heading) || /[?]$/.test(heading)) continue;
+    if (!cleanHeading(heading)) {
+      group = heading;
+      continue;
     }
+    out.push({ heading, text, group });
   }
   return out;
 }
@@ -227,6 +238,7 @@ async function buildNewOpenings(): Promise<{ openings: ScoutedRestaurant[]; diag
     droppedUnmatched: 0,
     droppedClosed: 0,
     droppedUpcoming: 0,
+    droppedEstablished: 0,
     fallbackUsed: 0,
     stories: [],
   };
@@ -277,6 +289,7 @@ async function buildNewOpenings(): Promise<{ openings: ScoutedRestaurant[]; diag
       }
       if (ROUNDUP_RE.test(item.title) || (!titleName && sections.length >= 3)) {
         for (const sec of sections) {
+          if (SKIP_GROUP_RE.test(sec.group)) continue;
           candidates.push({ name: sec.clean!.name, hint: sec.clean!.hint, context: sec.text, item, kind: "heading" });
         }
       } else if (!titleName) {
@@ -296,10 +309,11 @@ async function buildNewOpenings(): Promise<{ openings: ScoutedRestaurant[]; diag
     if (key && !byName.has(key)) byName.set(key, c);
   }
 
-  // 3) Skip clearly-upcoming mentions before spending Places calls
+  // 3) Skip clearly-upcoming or long-established mentions before spending Places calls
   const toVerify: Candidate[] = [];
   for (const c of byName.values()) {
     if (UPCOMING_RE.test(c.context) && !OPEN_NOW_RE.test(c.context)) diag.droppedUpcoming++;
+    else if (ESTABLISHED_RE.test(c.context)) diag.droppedEstablished++;
     else toVerify.push(c);
   }
   const limited = toVerify.slice(0, MAX_CANDIDATES);
@@ -394,4 +408,4 @@ async function buildNewOpenings(): Promise<{ openings: ScoutedRestaurant[]; diag
 
 /** Cached for 6h so we don't hammer news sites or the Places API. */
 export { buildNewOpenings };
-export const getNewOpenings = unstable_cache(buildNewOpenings, ["news-openings-v2"], { revalidate: 21600 });
+export const getNewOpenings = unstable_cache(buildNewOpenings, ["news-openings-v4"], { revalidate: 21600 });

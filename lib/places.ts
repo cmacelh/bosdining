@@ -1,5 +1,6 @@
 // Server-only helper for Google Places API (New) Text Search.
 import type { BookingPlatform } from "@/lib/bookingResolver";
+import { cuisineLabel, isCoreArea, neighborhoodFromAddress } from "@/lib/geo";
 
 export interface PlaceResult {
   id?: string;
@@ -13,6 +14,7 @@ export interface PlaceResult {
   googleMapsUri?: string;
   priceLevel?: string;
   primaryType?: string;
+  types?: string[];
   primaryTypeDisplayName?: { text?: string };
   editorialSummary?: { text?: string };
   businessStatus?: string;
@@ -41,13 +43,14 @@ export interface ScoutedRestaurant {
   discovery: Discovery;
   debutBadge: string;
   vibes: string[];
-  platform: BookingPlatform;
-  dropRule: string;
+  /** Discovered spots have no known booking platform or drop rule. */
+  platform?: BookingPlatform;
+  dropRule?: string;
   insiderTip: string;
   mustOrder: string[];
-  slots: string[];
   websiteUri?: string;
   mapsUri?: string;
+  reviewCount?: number;
   address?: string;
   hours?: string[];
   openNow?: boolean;
@@ -71,6 +74,7 @@ const BASE_FIELDS = [
   "places.googleMapsUri",
   "places.priceLevel",
   "places.primaryType",
+  "places.types",
   "places.primaryTypeDisplayName",
   "places.editorialSummary",
   "places.businessStatus",
@@ -114,15 +118,8 @@ export async function searchPlaces(
   return (data.places as PlaceResult[] | undefined) ?? [];
 }
 
-function neighborhoodOf(p: PlaceResult): string {
-  const find = (t: string) => p.addressComponents?.find((c) => c.types?.includes(t))?.longText;
-  return find("neighborhood") || find("sublocality") || find("locality") || "Greater Boston";
-}
-
-export function isGreaterBoston(p: PlaceResult): boolean {
-  const state = p.addressComponents?.find((c) => c.types?.includes("administrative_area_level_1"))?.longText;
-  return state ? /massachusetts/i.test(state) : /,\s*MA\s/.test(p.formattedAddress ?? "");
-}
+/** Kept for compatibility: now means "Boston, Cambridge, Somerville or Brookline". */
+export const isGreaterBoston = isCoreArea;
 
 /**
  * Mood tags inferred from descriptive text (article excerpt, place type,
@@ -157,20 +154,20 @@ export function toRestaurant(
   return {
     id: `${opts.discovery}-${p.id ?? name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
     name,
-    neighborhood: neighborhoodOf(p),
-    cuisine: `${p.primaryTypeDisplayName?.text || "Restaurant"} • ${rating}`,
+    neighborhood: neighborhoodFromAddress(p),
+    // Cuisine comes from Google's type or the article text; never from the user's search words
+    cuisine: [cuisineLabel(p, opts.discovery === "news" ? opts.vibeText : ""), rating].filter(Boolean).join(" • "),
     isVip: false,
     isNewOpening: opts.discovery !== "scout",
     discovery: opts.discovery,
     debutBadge: opts.debutBadge ?? (opts.discovery === "scout" ? "SCOUTED" : "NEW OPENING"),
     vibes: inferVibes(opts.vibeText, p),
-    platform: "Resy",
-    dropRule: "Check live Resy / OpenTable inventory",
-    insiderTip: opts.tip || p.editorialSummary?.text || p.formattedAddress || "Pulled live via Google Places.",
-    mustOrder: ["Chef's Seasonal Specials", "House Cocktails"],
-    slots: ["6:00 PM", "7:30 PM", "8:45 PM"],
+    // Only real copy: article excerpt or Google's editorial summary. Never the street address.
+    insiderTip: opts.tip || p.editorialSummary?.text || "",
+    mustOrder: [],
     websiteUri: p.websiteUri,
     mapsUri: p.googleMapsUri,
+    reviewCount: reviews,
     address: p.shortFormattedAddress || p.formattedAddress,
     hours: p.regularOpeningHours?.weekdayDescriptions,
     openNow: p.currentOpeningHours?.openNow,
@@ -179,13 +176,34 @@ export function toRestaurant(
   };
 }
 
-/** On-demand mood/craving scout (Places only). */
-export async function scoutOpenings(query: string, limit = 8): Promise<ScoutedRestaurant[]> {
-  const places = await searchPlaces(query, Math.min(20, limit + 4));
-  return places
-    .filter((p) => p.businessStatus === "OPERATIONAL" && isGreaterBoston(p))
-    .slice(0, limit)
-    .map((p) => toRestaurant(p, { discovery: "scout", vibeText: query }));
+/** Query asks for new/recent places ("new Italian opening in the South End"). */
+export const NEW_INTENT_RE = /\b(new|newest|newly|opening|openings|opened|just opened|debut|recently)\b/i;
+/** Above this many Google reviews a place is treated as established for "new" queries. */
+export const ESTABLISHED_REVIEW_COUNT = 500;
+
+/**
+ * On-demand mood/craving scout (Places only).
+ * - areas: keep only these neighborhoods/cities (e.g. ["South End"])
+ * - preferNew: drop established places (≥500 reviews) and rank fewest reviews first
+ */
+export async function scoutOpenings(
+  query: string,
+  limit = 8,
+  opts: { areas?: string[]; preferNew?: boolean } = {}
+): Promise<ScoutedRestaurant[]> {
+  const preferNew = opts.preferNew ?? NEW_INTENT_RE.test(query);
+  const places = await searchPlaces(query, 20);
+  let kept = places.filter((p) => p.businessStatus === "OPERATIONAL" && isCoreArea(p));
+  if (opts.areas?.length) {
+    const wanted = opts.areas.map((a) => a.toLowerCase());
+    kept = kept.filter((p) => wanted.includes(neighborhoodFromAddress(p).toLowerCase()));
+  }
+  if (preferNew) {
+    kept = kept
+      .filter((p) => (p.userRatingCount ?? 0) < ESTABLISHED_REVIEW_COUNT)
+      .sort((a, b) => (a.userRatingCount ?? 0) - (b.userRatingCount ?? 0));
+  }
+  return kept.slice(0, limit).map((p) => toRestaurant(p, { discovery: "scout", vibeText: query }));
 }
 
 export const FALLBACK_REVIEW_THRESHOLD = 150;
@@ -196,7 +214,7 @@ export const FALLBACK_REVIEW_THRESHOLD = 150;
  */
 export async function lowReviewFallback(limit: number): Promise<ScoutedRestaurant[]> {
   const places = await searchPlaces(
-    "new restaurant recently opened Boston Back Bay South End Seaport Cambridge Somerville",
+    "new restaurant recently opened Boston Cambridge Somerville Brookline",
     20
   );
   return places
