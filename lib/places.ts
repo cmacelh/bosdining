@@ -1,6 +1,6 @@
 // Server-only helper for Google Places API (New) Text Search.
 import type { BookingPlatform } from "@/lib/bookingResolver";
-import { cuisineLabel, isCoreArea, neighborhoodFromAddress } from "@/lib/geo";
+import { cuisineLabel, cuisinesMentioned, isCoreArea, neighborhoodFromAddress } from "@/lib/geo";
 
 export interface PlaceResult {
   id?: string;
@@ -186,10 +186,41 @@ export const NEW_INTENT_RE = /\b(new|newest|newly|opening|openings|opened|just o
 /** Above this many Google reviews a place is treated as established for "new" queries. */
 export const ESTABLISHED_REVIEW_COUNT = 500;
 
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Drop neighborhood names so a Places text search keeps the cuisine and "new" terms. */
+function queryWithoutAreas(query: string, areas: string[]): string {
+  let q = query;
+  for (const a of [...areas].sort((x, y) => y.length - x.length)) {
+    const name = escapeRegExp(a);
+    q = q.replace(new RegExp(`\\b(?:in|on|at|near)\\s+(?:the\\s+)?${name}\\b`, "gi"), " ");
+    q = q.replace(new RegExp(`\\b${name}\\b`, "gi"), " ");
+  }
+  return q.replace(/\s+/g, " ").replace(/\s+([,])/g, "$1").trim();
+}
+
+function placeMatchesCuisines(p: PlaceResult, wanted: string[]): boolean {
+  const hay = [
+    cuisineLabel(p),
+    p.primaryTypeDisplayName?.text ?? "",
+    p.primaryType ?? "",
+    ...(p.types ?? []),
+    p.googleMapsTypeLabel?.text ?? "",
+    p.editorialSummary?.text ?? "",
+    p.generativeSummary?.overview?.text ?? "",
+  ].join(" ");
+  return wanted.some((c) => new RegExp(`\\b${escapeRegExp(c)}\\b`, "i").test(hay));
+}
+
 /**
  * On-demand mood/craving scout (Places only).
  * - areas: keep only these neighborhoods/cities (e.g. ["South End"])
  * - preferNew: drop established places (≥500 reviews) and rank fewest reviews first
+ * When the query also names a cuisine, neighborhood does not drop that cuisine:
+ * Places is searched without the neighborhood phrase, non-matching cuisines are
+ * removed, and places in the named neighborhood are ranked first.
  */
 export async function scoutOpenings(
   query: string,
@@ -197,17 +228,22 @@ export async function scoutOpenings(
   opts: { areas?: string[]; preferNew?: boolean } = {}
 ): Promise<ScoutedRestaurant[]> {
   const preferNew = opts.preferNew ?? NEW_INTENT_RE.test(query);
-  const places = await searchPlaces(query, 20);
+  const areas = opts.areas ?? [];
+  const cuisines = preferNew ? cuisinesMentioned(query) : [];
+  const cuisineAndArea = cuisines.length > 0 && areas.length > 0;
+  const textQuery = cuisineAndArea ? queryWithoutAreas(query, areas) || query : query;
+  const places = await searchPlaces(textQuery, 20);
   let kept = places.filter((p) => p.businessStatus === "OPERATIONAL" && isCoreArea(p));
-  if (opts.areas?.length) {
-    const wanted = opts.areas.map((a) => a.toLowerCase());
-    kept = kept.filter((p) => wanted.includes(neighborhoodFromAddress(p).toLowerCase()));
-  }
-  if (preferNew) {
-    kept = kept
-      .filter((p) => (p.userRatingCount ?? 0) < ESTABLISHED_REVIEW_COUNT)
-      .sort((a, b) => (a.userRatingCount ?? 0) - (b.userRatingCount ?? 0));
-  }
+  if (cuisineAndArea) kept = kept.filter((p) => placeMatchesCuisines(p, cuisines));
+  const inArea = (p: PlaceResult) =>
+    areas.some((a) => a.toLowerCase() === neighborhoodFromAddress(p).toLowerCase());
+  if (areas.length && !cuisineAndArea) kept = kept.filter(inArea);
+  if (preferNew) kept = kept.filter((p) => (p.userRatingCount ?? 0) < ESTABLISHED_REVIEW_COUNT);
+  kept.sort((a, b) => {
+    const areaDelta = cuisineAndArea ? Number(inArea(b)) - Number(inArea(a)) : 0;
+    if (areaDelta) return areaDelta;
+    return preferNew ? (a.userRatingCount ?? 0) - (b.userRatingCount ?? 0) : 0;
+  });
   return kept.slice(0, limit).map((p) => toRestaurant(p, { discovery: "scout", vibeText: query }));
 }
 

@@ -152,6 +152,15 @@ function titleCase(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** Cuisine labels named in a free-text scout ("new Italian opening" → ["Italian"]). */
+export function cuisinesMentioned(query: string): string[] {
+  const found: string[] = [];
+  for (const [re, label] of CUISINE_WORDS) {
+    if (re.test(query) && !found.includes(label)) found.push(label);
+  }
+  return found;
+}
+
 const FOOD_TYPE_RE = /restaurant|bar|cafe|café|coffee|bakery|bagel|shop|pub|food|house|pizz|deli|diner|bistro|brewery|winery|tea|dessert|ice_cream|patisserie|confection/i;
 const SPECIFIC_TYPE_RE = /_(restaurant|bar|shop|house)$|^(bakery|cafe|bar|pub|wine_bar|steak_house)$/;
 
