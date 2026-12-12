@@ -123,41 +123,6 @@ const SAVED_THEMES: Record<string, ThemeTokens> = {
   },
 };
 
-// 1-Click Real-Time Scout Prompts
-const QUICK_SCOUT_PROMPTS = [
-  {
-    id: "resy-hit-list",
-    label: "✨ Just Added to Resy",
-    query: "Brand new restaurants just opened in Boston on the Resy Hit List and Eater Boston Heatmap",
-  },
-  {
-    id: "like-coppa",
-    label: "🍝 New Spot Like Coppa",
-    query: "New intimate neighborhood Italian pasta wine bar enoteca in Boston South End, North End, or Cambridge",
-  },
-  {
-    id: "like-uni",
-    label: "🍣 Crudo & Sashimi Like Uni",
-    query: "New upscale sushi crudo sashimi izakaya or Nikkei restaurant in Boston or Cambridge",
-  },
-  {
-    id: "back-bay-lounge",
-    label: "🍸 Back Bay Cocktail Lounge",
-    query: "New glamorous cocktail lounge martini bar late-night small plates in Back Bay or Newbury Street Boston",
-  },
-  {
-    id: "cozy-date",
-    label: "🕯️ Cozy South End Date Night",
-    query: "New candlelit cozy intimate date night restaurant in Boston's South End",
-    areas: ["South End"],
-  },
-  {
-    id: "glam-supper",
-    label: "🥩 Glamorous Supper Club",
-    query: "New luxury steakhouse grand Italian or dress-up supper club in Boston Back Bay, Seaport, or Downtown",
-  },
-];
-
 const INITIAL_RESTAURANTS: Restaurant[] = [
   // --- 6 PINNED VIP FAVORITES ---
   {
@@ -494,7 +459,6 @@ export default function TableScoutApp() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [isScoutingOpenings, setIsScoutingOpenings] = useState<boolean>(false);
   const [activePromptId, setActivePromptId] = useState<string | null>(null);
-  const [scoutBannerMessage, setScoutBannerMessage] = useState<string>("");
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
   const [newFeedStatus, setNewFeedStatus] = useState<"loading" | "ready" | "error">("loading");
 
@@ -566,33 +530,26 @@ export default function TableScoutApp() {
       .catch(() => setCloudSync("local"));
   }, []);
 
-  // Unified real-time scout (mood pills, header button, custom search box)
-  const triggerRealTimeScout = async (customPrompt?: string, pillId?: string, areas?: string[]) => {
+  // Scout Live box and the header "Scout Fresh Openings" button
+  const triggerRealTimeScout = async (source: string) => {
     if (isScoutingOpenings) return;
     const typed = searchQuery.trim();
-    const queryToUse =
-      customPrompt?.trim() ||
-      (typed
-        ? `${typed} restaurant Boston`
-        : "Brand new upscale restaurant or cocktail bar recently opened in Boston Back Bay, South End, or Cambridge");
+    const queryToUse = typed
+      ? `${typed} restaurant Boston`
+      : "Brand new upscale restaurant or cocktail bar recently opened in Boston Back Bay, South End, or Cambridge";
 
     setIsScoutingOpenings(true);
-    setActivePromptId(pillId || "custom");
-    setScoutBannerMessage("Scouting live Boston recommendations…");
+    setActivePromptId(source);
 
     try {
       const res = await fetch("/api/openings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: queryToUse, ...(areas?.length ? { areas } : {}) }),
+        body: JSON.stringify({ query: queryToUse }),
       });
       const data = await res.json();
-      if (!res.ok || !Array.isArray(data.openings)) {
-        setScoutBannerMessage(`Scout failed: ${data.error || `HTTP ${res.status}`}`);
-        return;
-      }
+      if (!res.ok || !Array.isArray(data.openings)) return;
       const incoming: Restaurant[] = data.openings;
-      const fresh = mergeNew(restaurants, incoming);
       const nextList = [...mergeNew(restaurants, incoming), ...restaurants];
       setRestaurants((prev) => [...mergeNew(prev, incoming), ...prev]);
       // Scouted tab = everything this search returned, even spots already in the list (e.g. from New)
@@ -605,15 +562,8 @@ export default function TableScoutApp() {
       setVipOnly(false);
       setSelectedVibe("All Vibes");
       setSearchQuery("");
-      setScoutBannerMessage(
-        fresh.length > 0
-          ? `✓ Added ${fresh.length} fresh recommendation${fresh.length === 1 ? "" : "s"} to Scouted`
-          : incoming.length > 0
-          ? `✓ ${incoming.length} matches — already on your list`
-          : "No matches found. Try a different craving."
-      );
     } catch {
-      setScoutBannerMessage("Could not reach /api/openings.");
+      /* scout request failed */
     } finally {
       setIsScoutingOpenings(false);
       setActivePromptId(null);
@@ -838,7 +788,7 @@ export default function TableScoutApp() {
             </button>
           ))}
           <button
-            onClick={() => triggerRealTimeScout(undefined, "header")}
+            onClick={() => triggerRealTimeScout("header")}
             disabled={isScoutingOpenings}
             style={{ backgroundColor: theme.accentPink, color: theme.onAccent }}
             className="px-4 py-2 rounded-full text-xs font-bold shadow-lg hover:opacity-90 transition-all disabled:opacity-60"
@@ -902,47 +852,6 @@ export default function TableScoutApp() {
         </form>
       </div>
 
-      {/* 1-Click Mood Scout Bar */}
-      <div
-        style={{ backgroundColor: theme.bgHero, borderColor: `${theme.accentPink}66`, color: theme.heroText }}
-        className="max-w-6xl mx-auto border rounded-xl p-4 mb-6 shadow-xl"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-          <span
-            style={{ color: theme.accentPink }}
-            className="text-[11px] font-mono uppercase tracking-widest font-semibold"
-          >
-            ⚡ 1-Click Live Scout • Tap a Craving to Pull Real-Time Boston Recommendations
-          </span>
-          {scoutBannerMessage && (
-            <span style={{ color: theme.accentGold }} className="text-xs font-medium" role="status">
-              {scoutBannerMessage}
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {QUICK_SCOUT_PROMPTS.map((preset) => {
-            const isRunningThis = isScoutingOpenings && activePromptId === preset.id;
-            return (
-              <button
-                key={preset.id}
-                disabled={isScoutingOpenings}
-                onClick={() => triggerRealTimeScout(preset.query, preset.id, preset.areas)}
-                style={{
-                  backgroundColor: isRunningThis ? theme.accentPink : theme.bgInput,
-                  color: isRunningThis ? theme.onAccent : theme.heroText,
-                  borderColor: isRunningThis ? theme.accentPink : `${theme.accentGold}55`,
-                }}
-                className="px-3.5 py-2 rounded-lg text-xs font-medium border hover:opacity-80 transition-all disabled:cursor-wait"
-              >
-                {isRunningThis ? `Scouting ${preset.label}…` : preset.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Filter & Search Console */}
       <div
         style={{ backgroundColor: theme.bgHero, borderColor: `${theme.accentGold}4D`, color: theme.heroText }}
@@ -976,7 +885,7 @@ export default function TableScoutApp() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (searchQuery.trim()) triggerRealTimeScout(undefined, "search-box");
+              if (searchQuery.trim()) triggerRealTimeScout("search-box");
             }}
             className="flex items-center gap-2 flex-1 min-w-[250px] max-w-md"
           >
