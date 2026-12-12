@@ -156,7 +156,7 @@ export function toRestaurant(
     name,
     neighborhood: neighborhoodFromAddress(p),
     // Cuisine comes from Google's type or the article text; never from the user's search words
-    cuisine: `${cuisineLabel(p, opts.discovery === "news" ? opts.vibeText : "")} • ${rating}`,
+    cuisine: [cuisineLabel(p, opts.discovery === "news" ? opts.vibeText : ""), rating].filter(Boolean).join(" • "),
     isVip: false,
     isNewOpening: opts.discovery !== "scout",
     discovery: opts.discovery,

@@ -63,11 +63,50 @@ export function coreCityOf(p: PlaceResult): (typeof CORE_CITIES)[number] | null 
 
 export const isCoreArea = (p: PlaceResult) => coreCityOf(p) !== null;
 
-/** Neighborhood for display + filtering, derived from the address ZIP. */
+/**
+ * Google's street-level neighborhood names we trust, normalized to the names
+ * this app uses. Odd internal labels (e.g. "D Street / West Broadway") are
+ * ignored and the ZIP decides instead.
+ */
+const KNOWN_HOODS: [RegExp, string][] = [
+  [/^back bay/i, "Back Bay"],
+  [/^south end$/i, "South End"],
+  [/^(seaport|fort point|south boston waterfront)/i, "Seaport"],
+  [/^beacon hill$/i, "Beacon Hill"],
+  [/^north end$/i, "North End"],
+  [/^west end$/i, "West End"],
+  [/^(chinatown|leather district|bay village)/i, "Chinatown"],
+  [/^(downtown|financial district|downtown crossing|government center)/i, "Downtown"],
+  [/^(fenway|kenmore|longwood)/i, "Fenway"],
+  [/^south boston$/i, "South Boston"],
+  [/^(east boston|eastie)$/i, "East Boston"],
+  [/^charlestown$/i, "Charlestown"],
+  [/^jamaica plain$/i, "Jamaica Plain"],
+  [/^(allston|brighton)$/i, "$1"],
+  [/^(roxbury|mission hill|dorchester)$/i, "$1"],
+];
+
+function knownHood(p: PlaceResult): string | null {
+  const raw = component(p, "neighborhood");
+  if (!raw) return null;
+  for (const [re, name] of KNOWN_HOODS) {
+    const m = raw.match(re);
+    if (m) return name.startsWith("$") ? raw.replace(/\b\w/g, (c) => c.toUpperCase()) : name;
+  }
+  return null;
+}
+
+/**
+ * Neighborhood for display + filtering, derived from the address:
+ * Google's street-level neighborhood when it's a recognizable name, otherwise the ZIP.
+ * Cambridge / Somerville / Brookline show the city.
+ */
 export function neighborhoodFromAddress(p: PlaceResult): string {
+  const city = coreCityOf(p);
+  if (city && city !== "Boston") return city;
   const zip = zipOf(p);
-  if (BOSTON_ZIP_HOOD[zip]) return BOSTON_ZIP_HOOD[zip];
-  return coreCityOf(p) ?? component(p, "locality") ?? "Greater Boston";
+  if (city === "Boston") return knownHood(p) ?? BOSTON_ZIP_HOOD[zip] ?? "Boston";
+  return component(p, "locality") ?? "Greater Boston";
 }
 
 /* ---------------- cuisine ---------------- */
@@ -83,7 +122,7 @@ const CUISINE_WORDS: [RegExp, string][] = [
   [/\bperuvian\b|\bnikkei\b/i, "Peruvian"],
   [/\bomakase\b|\bsushi\b/i, "Sushi & Japanese"],
   [/\bizakaya\b|\bjapanese\b|\bramen\b/i, "Japanese"],
-  [/\bkorean\b/i, "Korean"],
+  [/\bkorean\b|\bsoju\b/i, "Korean"],
   [/\bxiao long bao\b|\bsoup dumpling|\bshanghai|\bsichuan|\bcantonese|\bchinese\b|\bnoodle/i, "Chinese"],
   [/\bthai\b/i, "Thai"],
   [/\bvietnamese\b|\bpho\b/i, "Vietnamese"],
@@ -115,12 +154,23 @@ function titleCase(s: string): string {
  * Real cuisine label: specific Google type ("italian_restaurant", "wine_bar"),
  * else keywords from the article / Google summary, else Google's display type.
  */
+const FOOD_TYPE_RE = /restaurant|bar|cafe|café|coffee|bakery|bagel|shop|pub|food|house|pizz|deli|diner|bistro|brewery|winery|tea|dessert|ice_cream|patisserie|confection/i;
+
+/**
+ * Real cuisine label: Google's display type when it's specific and food-related
+ * ("Italian restaurant", "Wine bar"), else a specific Google type, else keywords
+ * from the article / Google summary. Returns "" when nothing specific is known,
+ * so the UI shows no label rather than a generic "Restaurant".
+ */
 export function cuisineLabel(p: PlaceResult, contextText = ""): string {
-  const specific = (p.types ?? []).find((t) => !GENERIC_TYPES.has(t) && /_(restaurant|bar|shop|house)$|^(bakery|cafe|bar|pub|wine_bar|steak_house)$/.test(t));
   const display = p.primaryTypeDisplayName?.text ?? "";
-  if (display && !/^restaurant$/i.test(display)) return display;
+  const primaryIsFood = FOOD_TYPE_RE.test(p.primaryType ?? display);
+  if (display && primaryIsFood && !/^restaurant$/i.test(display)) return display;
+  const specific = (p.types ?? []).find(
+    (t) => !GENERIC_TYPES.has(t) && /_(restaurant|bar|shop|house)$|^(bakery|cafe|bar|pub|wine_bar|steak_house)$/.test(t)
+  );
   if (specific) return titleCase(specific.replace(/_/g, " "));
   const hay = `${contextText} ${p.editorialSummary?.text ?? ""} ${p.displayName?.text ?? ""}`;
   for (const [re, label] of CUISINE_WORDS) if (re.test(hay)) return label;
-  return display || "Restaurant";
+  return "";
 }
