@@ -721,7 +721,8 @@ export default function TableScoutApp() {
       if (activeTab === "myFeedback" && !feedbackMap[r.id]) return false;
       if (vipOnly && !r.isVip) return false;
       if (selectedVibe !== "All Vibes" && !r.vibes.includes(selectedVibe)) return false;
-      if (searchQuery.trim()) {
+      // Scouted shows the last submitted search. The box is a draft until Scout Live.
+      if (activeTab !== "scouted" && searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         return (
           r.name.toLowerCase().includes(q) ||
