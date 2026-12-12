@@ -16,7 +16,10 @@ export interface PlaceResult {
   primaryType?: string;
   types?: string[];
   primaryTypeDisplayName?: { text?: string };
+  /** Category shown on Google Maps. Often more specific than primaryType ("Lebanese restaurant"). */
+  googleMapsTypeLabel?: { text?: string };
   editorialSummary?: { text?: string };
+  generativeSummary?: { overview?: { text?: string } };
   businessStatus?: string;
   regularOpeningHours?: { weekdayDescriptions?: string[] };
   currentOpeningHours?: { openNow?: boolean };
@@ -76,7 +79,9 @@ const BASE_FIELDS = [
   "places.primaryType",
   "places.types",
   "places.primaryTypeDisplayName",
+  "places.googleMapsTypeLabel",
   "places.editorialSummary",
+  "places.generativeSummary",
   "places.businessStatus",
 ];
 

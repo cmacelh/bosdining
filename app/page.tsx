@@ -449,6 +449,18 @@ function isClosedOn(hours: string[] | undefined, date: string): boolean {
   return !!line && /:\s*closed\s*$/i.test(line);
 }
 
+/** "Italian restaurant • 4.1 ★ (21 reviews)" → cuisine name + rating. Rating-only strings have no name. */
+function splitCuisineLine(cuisine: string): { name: string; rating: string } {
+  const cut = cuisine.lastIndexOf(" • ");
+  if (cut !== -1) {
+    const name = cuisine.slice(0, cut).trim();
+    const rating = cuisine.slice(cut + 3).trim();
+    if (/★|Not yet rated/.test(rating)) return { name, rating };
+  }
+  if (/★|Not yet rated/.test(cuisine)) return { name: "", rating: cuisine.trim() };
+  return { name: cuisine.trim(), rating: "" };
+}
+
 /** The hours line for the selected date ("Monday: 5:00 – 10:00 PM"). */
 function hoursOn(hours: string[] | undefined, date: string): string | null {
   const day = weekdayOf(date);
@@ -1158,6 +1170,7 @@ export default function TableScoutApp() {
         {filtered.map((r) => {
           const bookingUrl = getBookingUrl(r.platform, r.name, date);
           const myLog = feedbackMap[r.id];
+          const { name: cuisineName, rating: ratingLine } = splitCuisineLine(r.cuisine);
 
           return (
             <div
@@ -1211,9 +1224,18 @@ export default function TableScoutApp() {
                       >
                         {r.neighborhood}
                       </span>
+                      {!cuisineName && ratingLine && (
+                        <span style={{ color: theme.textMuted }} className="text-[10px] font-mono">
+                          {ratingLine}
+                        </span>
+                      )}
                     </div>
                     <h3 className="text-2xl font-serif mt-1">{r.name}</h3>
-                    <p style={{ color: theme.textMuted }} className="text-xs">{r.cuisine}</p>
+                    {cuisineName ? (
+                      <p style={{ color: theme.textMuted }} className="text-xs">
+                        {ratingLine ? `${cuisineName} • ${ratingLine}` : cuisineName}
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">

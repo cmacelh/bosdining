@@ -118,7 +118,7 @@ const GENERIC_TYPES = new Set([
 
 // Article/summary keywords → label (first match wins; ordered specific → general)
 const CUISINE_WORDS: [RegExp, string][] = [
-  [/\blebanese\b/i, "Lebanese"],
+  [/\blebanese\b|\bhummus\b|\bfalafel\b|\bshawarma\b|\btabbouleh\b|\btabouli\b|\bbaba ghanou?j\b|\bkibbeh\b|\bkafta\b/i, "Lebanese"],
   [/\bperuvian\b|\bnikkei\b/i, "Peruvian"],
   [/\bomakase\b|\bsushi\b/i, "Sushi & Japanese"],
   [/\bizakaya\b|\bjapanese\b|\bramen\b/i, "Japanese"],
@@ -132,6 +132,8 @@ const CUISINE_WORDS: [RegExp, string][] = [
   [/\bgreek\b|\bestiatorio\b/i, "Greek"],
   [/\bturkish\b|\bmeze\b|\bmezze\b|\bmiddle eastern\b/i, "Middle Eastern"],
   [/\bmediterranean\b/i, "Mediterranean"],
+  // Before bare "bistro" → French, so "American bistro" and lobster-roll spots stay American.
+  [/\bamerican\b|\blobster rolls?\b/i, "American"],
   [/\bfrench\b|\bbistro\b|\bbrasserie\b/i, "French"],
   [/\bpizza|\bpizzeria\b/i, "Pizza"],
   [/\bpasta\b|\btrattoria\b|\benoteca\b|\bitalian\b|\bsouthern italian|\bcicchetti\b/i, "Italian"],
@@ -143,34 +145,48 @@ const CUISINE_WORDS: [RegExp, string][] = [
   [/\bbakery\b|\bpastr(y|ies)\b|\bbagel/i, "Bakery"],
   [/\bcoffee\b|\bcaf[eé]\b|\bmatcha\b|\btea\b/i, "Café"],
   [/\bpub\b|\btavern\b/i, "Pub"],
-  [/\bamerican\b|\bburger/i, "American"],
+  [/\bburger/i, "American"],
 ];
 
 function titleCase(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/**
- * Real cuisine label: specific Google type ("italian_restaurant", "wine_bar"),
- * else keywords from the article / Google summary, else Google's display type.
- */
 const FOOD_TYPE_RE = /restaurant|bar|cafe|café|coffee|bakery|bagel|shop|pub|food|house|pizz|deli|diner|bistro|brewery|winery|tea|dessert|ice_cream|patisserie|confection/i;
+const SPECIFIC_TYPE_RE = /_(restaurant|bar|shop|house)$|^(bakery|cafe|bar|pub|wine_bar|steak_house)$/;
+
+/** A Maps/Places display label worth showing. Generic "Restaurant" is not one. */
+function specificFoodLabel(text: string): string {
+  const t = text.trim();
+  if (!t || /^restaurants?$/i.test(t)) return "";
+  return FOOD_TYPE_RE.test(t) ? t : "";
+}
 
 /**
- * Real cuisine label: Google's display type when it's specific and food-related
- * ("Italian restaurant", "Wine bar"), else a specific Google type, else keywords
- * from the article / Google summary. Returns "" when nothing specific is known,
- * so the UI shows no label rather than a generic "Restaurant".
+ * Real cuisine label: Google's Maps category or display type when it's specific
+ * ("Italian restaurant", "Lebanese restaurant", "Wine bar"), else a specific
+ * Google type, else keywords from the article, editorial summary, or place
+ * overview. Returns "" when nothing specific is known, so the UI shows no label
+ * rather than a generic "Restaurant".
  */
 export function cuisineLabel(p: PlaceResult, contextText = ""): string {
+  const fromMaps = specificFoodLabel(p.googleMapsTypeLabel?.text ?? "");
+  if (fromMaps) return fromMaps;
   const display = p.primaryTypeDisplayName?.text ?? "";
   const primaryIsFood = FOOD_TYPE_RE.test(p.primaryType ?? display);
-  if (display && primaryIsFood && !/^restaurant$/i.test(display)) return display;
-  const specific = (p.types ?? []).find(
-    (t) => !GENERIC_TYPES.has(t) && /_(restaurant|bar|shop|house)$|^(bakery|cafe|bar|pub|wine_bar|steak_house)$/.test(t)
+  const fromDisplay = primaryIsFood ? specificFoodLabel(display) : "";
+  if (fromDisplay) return fromDisplay;
+  const specific = [p.primaryType, ...(p.types ?? [])].find(
+    (t): t is string => !!t && !GENERIC_TYPES.has(t) && SPECIFIC_TYPE_RE.test(t)
   );
   if (specific) return titleCase(specific.replace(/_/g, " "));
-  const hay = `${contextText} ${p.editorialSummary?.text ?? ""} ${p.displayName?.text ?? ""}`;
+  const hay = [
+    contextText,
+    p.editorialSummary?.text ?? "",
+    p.generativeSummary?.overview?.text ?? "",
+    p.googleMapsTypeLabel?.text ?? "",
+    p.displayName?.text ?? "",
+  ].join(" ");
   for (const [re, label] of CUISINE_WORDS) if (re.test(hay)) return label;
   return "";
 }
