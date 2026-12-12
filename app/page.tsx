@@ -11,12 +11,13 @@ export interface Restaurant {
   isNewOpening?: boolean;
   debutBadge?: string;
   vibes: string[];
-  platform: Platform;
-  dropRule: string;
+  /** Curated spots know their platform + drop rule; discovered spots don't. */
+  platform?: Platform;
+  dropRule?: string;
   insiderTip: string;
   mustOrder: string[];
-  slots: string[];
   websiteUri?: string;
+  reviewCount?: number;
   /** news = verified from dining news; fallback = <150-review heuristic; scout = mood/craving search */
   discovery?: "news" | "fallback" | "scout";
   mapsUri?: string;
@@ -147,7 +148,8 @@ const QUICK_SCOUT_PROMPTS = [
   {
     id: "cozy-date",
     label: "🕯️ Cozy South End Date Night",
-    query: "New candlelit cozy intimate date night restaurant in Boston South End, Beacon Hill, or Brookline",
+    query: "New candlelit cozy intimate date night restaurant in Boston's South End",
+    areas: ["South End"],
   },
   {
     id: "glam-supper",
@@ -169,7 +171,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "30 days out at 10:00 AM EST",
     insiderTip: "Walk-in seats at the tiny marble bar open at 5:00 PM sharp; patio tables along Shawmut Ave are prime in warm weather.",
     mustOrder: ["Spicy Soppressata Pizza", "Carbonara", "House Charcuterie"],
-    slots: ["5:45 PM", "7:15 PM", "8:30 PM"],
   },
   {
     id: "ava",
@@ -182,7 +183,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "30 days out at 9:00 AM EST",
     insiderTip: "Ask for the front Newbury Street terrace tables for peak people-watching or book late-night lounge seating.",
     mustOrder: ["Whipped Feta", "Truffle Flatbread", "Espresso Martini Tower"],
-    slots: ["6:00 PM", "7:30 PM", "8:45 PM"],
   },
   {
     id: "la-padrona",
@@ -195,7 +195,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "14 days out at 9:00 AM EST",
     insiderTip: "Arrive 20 mins early for a drink at the dramatic Raffles staircase bar; request a velvet main-dining booth.",
     mustOrder: ["Carpaccio alla Cipriani", "Rigatoni alla Vodka", "Bistecca Fiorentina"],
-    slots: ["5:30 PM", "7:00 PM", "9:00 PM"],
   },
   {
     id: "uni",
@@ -208,7 +207,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "30 days out at 10:00 AM EST",
     insiderTip: "Sit at the sushi bar to watch master knife work up close; late-night ramen and off-menu handrolls drop on weekends.",
     mustOrder: ["Corn Fried Rice", "Tuna Foie Gras", "Otoro Nigiri", "Uni Spoon"],
-    slots: ["6:15 PM", "8:00 PM", "9:30 PM"],
   },
   {
     id: "contessa",
@@ -221,7 +219,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "30 days out at 9:00 AM EST",
     insiderTip: "The glass-enclosed conservatory roof deck offers panoramic Public Garden views year-round.",
     mustOrder: ["Spicy Lobster Capellini", "Chianina Carpaccio", "Veal Milanese"],
-    slots: ["5:00 PM", "7:15 PM", "8:45 PM"],
   },
   {
     id: "mooo",
@@ -234,7 +231,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "60 days out at 12:00 AM EST",
     insiderTip: "Tucked inside XV Beacon; request a quiet corner leather booth in the main dining room.",
     mustOrder: ["Japanese A5 Wagyu", "Beef Wellington Dumplings", "Bone Marrow Butter"],
-    slots: ["6:00 PM", "7:45 PM", "9:15 PM"],
   },
 
   // --- 14 CURATED DISCOVERY SPOTS (BOSTON, CAMBRIDGE, SOMERVILLE, BROOKLINE) ---
@@ -249,7 +245,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "14 days out at 9:00 AM EST",
     insiderTip: "The 10-seat live pasta table and full-menu bar seats are held strictly for walk-ins starting at 5:00 PM.",
     mustOrder: ["Pappardelle with Wild Boar", "Warm Semolina Cake", "Burrata"],
-    slots: ["5:15 PM", "8:45 PM"],
   },
   {
     id: "sarma",
@@ -262,7 +257,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "30 days out at 10:00 AM EST",
     insiderTip: "Don't sleep on the tray-passed nightly specials—say yes whenever servers circulate with hot cornbread or fried chicken.",
     mustOrder: ["Black Sea Cornbread", "Sesame Fried Chicken", "Lamb Köfte Sliders"],
-    slots: ["5:30 PM", "9:00 PM"],
   },
   {
     id: "pammys",
@@ -275,7 +269,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "30 days out at 9:00 AM EST",
     insiderTip: "Grab seats near the central hearth fireplace on chilly nights; bar walk-ins take the full à la carte menu.",
     mustOrder: ["Lumache with Gochujang Bolognese", "Chris's Focaccia", "Panna Cotta"],
-    slots: ["5:45 PM", "7:30 PM", "8:45 PM"],
   },
   {
     id: "yvonnes",
@@ -288,7 +281,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "30 days out at 10:00 AM EST",
     insiderTip: "Enter through hair-salon front; ask the host if the hidden subterranean Library Bar has open velvet couches.",
     mustOrder: ["Crispy Tuna & Feta", "Dirty Tavern Flatbread", "Baked Alaska"],
-    slots: ["6:30 PM", "8:15 PM", "9:30 PM"],
   },
   {
     id: "krasi",
@@ -301,7 +293,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "30 days out at 10:00 AM EST",
     insiderTip: "Let the sommelier pour you an off-list indigenous Greek skin-contact wine; patio opens onto Gloucester St.",
     mustOrder: ["House Charcuterie Board", "Kopisti Dip", "Grilled Octopus"],
-    slots: ["5:30 PM", "7:45 PM", "9:15 PM"],
   },
   {
     id: "grill-23",
@@ -314,7 +305,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "60 days out at 9:00 AM EST",
     insiderTip: "Downstairs marble columns have high-energy buzz; ask for the quieter upstairs balcony for intimate conversation.",
     mustOrder: ["100-Day Aged Prime Ribeye", "Shellfish Tower", "Coconut Cake"],
-    slots: ["5:45 PM", "7:15 PM", "8:30 PM"],
   },
   {
     id: "mahaniyom",
@@ -327,7 +317,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "14 days out at 12:00 AM EST",
     insiderTip: "Tiny room in Brookline Village—set an alarm for midnight 14 days out, or put your name in at the bar at 4:50 PM.",
     mustOrder: ["Crispy Basil Chicken Wings", "Massaman Beef", "Thai Tea Tres Leches"],
-    slots: ["5:15 PM", "8:30 PM"],
   },
   {
     id: "oleana",
@@ -340,7 +329,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "30 days out at 9:00 AM EST",
     insiderTip: "The secret walled garden patio is one of the most magical outdoor spaces in New England from May through October.",
     mustOrder: ["Spinach Falafel", "Whipped Feta", "Sultan's Delight", "Baked Alaska"],
-    slots: ["5:30 PM", "8:45 PM"],
   },
   {
     id: "srv",
@@ -353,7 +341,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "30 days out at 9:00 AM EST",
     insiderTip: "The front cicchetti bar requires zero reservations and has a hidden back courtyard patio.",
     mustOrder: ["Pork Meatballs", "Black Pepper Bigoli", "Cod Mantecato"],
-    slots: ["6:00 PM", "7:30 PM", "8:45 PM"],
   },
   {
     id: "fox-and-knife",
@@ -366,7 +353,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "30 days out at 10:00 AM EST",
     insiderTip: "High-top bar seats are walk-in friendly; killer aperitivo spritz program.",
     mustOrder: ["Taleggio Stuffed Focaccia", "Tagliatelle Bolognese", "Rigatoni"],
-    slots: ["5:45 PM", "7:15 PM", "8:45 PM"],
   },
   {
     id: "celeste",
@@ -379,7 +365,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "14 days out at 10:00 AM EST",
     insiderTip: "Intimate jewel-box room in Union Square; order the classic Pisco Sour and rotating daily market ceviche.",
     mustOrder: ["Ceviche Mixto", "Lomo Saltado", "Pisco Sour"],
-    slots: ["6:00 PM", "8:00 PM"],
   },
   {
     id: "alden-harlow",
@@ -392,7 +377,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "30 days out at 9:00 AM EST",
     insiderTip: "Ask for your Secret Burger as soon as you sit down—they only make a limited batch each evening.",
     mustOrder: ["Secret Burger", "Charred Broccoli", "Smoked Brisket"],
-    slots: ["5:30 PM", "7:30 PM", "9:00 PM"],
   },
   {
     id: "extra-dirty",
@@ -405,7 +389,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "14 days out at 10:00 AM EST",
     insiderTip: "Custom freezer-door martini service with bespoke garnishes and late-night vinyl DJ sets.",
     mustOrder: ["Filthy Freezer Martini", "Caviar Bump & Tater Tots", "Wagyu Katsu Sando"],
-    slots: ["6:00 PM", "8:00 PM", "9:45 PM"],
   },
   {
     id: "o-ya",
@@ -418,7 +401,6 @@ const INITIAL_RESTAURANTS: Restaurant[] = [
     dropRule: "60 days out at 9:00 AM EST",
     insiderTip: "Book the chef's counter for the best theater; put yourself on the Resy Notify list—cancellations frequently clear 24h out.",
     mustOrder: ["20-Course Omakase", "Fried Kumamoto Oyster Nigiri", "A5 Wagyu Nigiri"],
-    slots: ["5:30 PM", "8:30 PM"],
   },
 ];
 
@@ -444,10 +426,33 @@ function mergeNew(prev: Restaurant[], incoming: Restaurant[]): Restaurant[] {
 
 type Tab = "concierge" | "newOpenings" | "scouted" | "myFeedback";
 
-/** Today's line from Google's weekdayDescriptions ("Monday: 5:00 – 10:00 PM"). */
-function todaysHours(hours?: string[]): string | null {
-  if (!hours?.length) return null;
-  const day = new Date().toLocaleDateString("en-US", { weekday: "long" });
+/** Today in the browser's local time zone, as YYYY-MM-DD. */
+function todayISO(): string {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** Weekday name for a YYYY-MM-DD date (parsed as a local date, not UTC). */
+function weekdayOf(date: string): string | null {
+  const m = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  return WEEKDAYS[new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay()];
+}
+
+/** True when Google's hours say the place is closed all day on that date. Unknown hours → not closed. */
+function isClosedOn(hours: string[] | undefined, date: string): boolean {
+  const day = weekdayOf(date);
+  if (!day || !hours?.length) return false;
+  const line = hours.find((h) => h.startsWith(day));
+  return !!line && /:\s*closed\s*$/i.test(line);
+}
+
+/** The hours line for the selected date ("Monday: 5:00 – 10:00 PM"). */
+function hoursOn(hours: string[] | undefined, date: string): string | null {
+  const day = weekdayOf(date);
+  if (!day || !hours?.length) return null;
   return hours.find((h) => h.startsWith(day)) ?? null;
 }
 
@@ -471,8 +476,9 @@ export default function TableScoutApp() {
   const [activeThemeKey, setActiveThemeKey] = useState<string>("obsidianDark");
   const [selectedVibe, setSelectedVibe] = useState<string>("All Vibes");
   const [vipOnly, setVipOnly] = useState<boolean>(false);
-  const [partySize, setPartySize] = useState<number>(2);
-  const [date, setDate] = useState<string>("2026-11-14");
+  // Set to today on mount (the page is prerendered, so we can't compute it at build time)
+  const [date, setDate] = useState<string>("");
+  const [scoutedIds, setScoutedIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [isScoutingOpenings, setIsScoutingOpenings] = useState<boolean>(false);
   const [activePromptId, setActivePromptId] = useState<string | null>(null);
@@ -499,6 +505,7 @@ export default function TableScoutApp() {
 
   // Startup: local feedback + dismissed, live openings feed, cloud feedback sync
   useEffect(() => {
+    setDate(todayISO());
     try {
       const local = localStorage.getItem(LS_FEEDBACK);
       if (local) setFeedbackMap(JSON.parse(local));
@@ -548,7 +555,7 @@ export default function TableScoutApp() {
   }, []);
 
   // Unified real-time scout (mood pills, header button, custom search box)
-  const triggerRealTimeScout = async (customPrompt?: string, pillId?: string) => {
+  const triggerRealTimeScout = async (customPrompt?: string, pillId?: string, areas?: string[]) => {
     if (isScoutingOpenings) return;
     const typed = searchQuery.trim();
     const queryToUse =
@@ -565,7 +572,7 @@ export default function TableScoutApp() {
       const res = await fetch("/api/openings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: queryToUse }),
+        body: JSON.stringify({ query: queryToUse, ...(areas?.length ? { areas } : {}) }),
       });
       const data = await res.json();
       if (!res.ok || !Array.isArray(data.openings)) {
@@ -574,9 +581,14 @@ export default function TableScoutApp() {
       }
       const incoming: Restaurant[] = data.openings;
       const fresh = mergeNew(restaurants, incoming);
+      const nextList = [...mergeNew(restaurants, incoming), ...restaurants];
       setRestaurants((prev) => [...mergeNew(prev, incoming), ...prev]);
+      // Scouted tab = everything this search returned, even spots already in the list (e.g. from New)
+      const names = new Set(incoming.map((i) => i.name.toLowerCase()));
+      const hitIds = nextList.filter((r) => names.has(r.name.toLowerCase())).map((r) => r.id);
+      setScoutedIds((prev) => Array.from(new Set([...hitIds, ...prev])));
       // Un-dismiss anything the user explicitly scouted again
-      setDismissedIds((prev) => prev.filter((id) => !incoming.some((i) => i.id === id)));
+      setDismissedIds((prev) => prev.filter((id) => !hitIds.includes(id)));
       setActiveTab("scouted");
       setVipOnly(false);
       setSelectedVibe("All Vibes");
@@ -691,16 +703,22 @@ export default function TableScoutApp() {
     () => restaurants.filter((r) => !dismissedIds.includes(r.id)),
     [restaurants, dismissedIds]
   );
-  const newOpeningsRoster = visibleRestaurants.filter((r) => r.isNewOpening);
-  const scoutedRoster = visibleRestaurants.filter((r) => r.discovery === "scout");
+  // Hide places Google lists as closed all day on the selected date (Tasting Log keeps everything)
+  const openOnDate = useMemo(
+    () => visibleRestaurants.filter((r) => !isClosedOn(r.hours, date)),
+    [visibleRestaurants, date]
+  );
+  const closedCount = visibleRestaurants.length - openOnDate.length;
+  const scoutedSet = new Set(scoutedIds);
+  const newOpeningsRoster = openOnDate.filter((r) => r.isNewOpening);
+  const scoutedRoster = openOnDate.filter((r) => scoutedSet.has(r.id));
   const moodActive = selectedVibe !== "All Vibes";
 
-  const matching = visibleRestaurants.filter((r) => {
+  const base = activeTab === "myFeedback" ? visibleRestaurants : openOnDate;
+  const matching = base.filter((r) => {
       if (activeTab === "newOpenings" && !r.isNewOpening) return false;
-      if (activeTab === "scouted" && r.discovery !== "scout") return false;
+      if (activeTab === "scouted" && !scoutedSet.has(r.id)) return false;
       if (activeTab === "myFeedback" && !feedbackMap[r.id]) return false;
-      // Main list: new openings only appear when they match the mood you picked
-      if (activeTab === "concierge" && r.isNewOpening && !r.isVip && !moodActive) return false;
       if (vipOnly && !r.isVip) return false;
       if (selectedVibe !== "All Vibes" && !r.vibes.includes(selectedVibe)) return false;
       if (searchQuery.trim()) {
@@ -729,7 +747,7 @@ export default function TableScoutApp() {
     activeTab === "concierge" ? filtered.filter((r) => r.isNewOpening && !r.isVip).length : 0;
 
   const loggedCount = Object.keys(feedbackMap).length;
-  const vipCount = visibleRestaurants.filter((r) => r.isVip).length;
+  const vipCount = openOnDate.filter((r) => r.isVip).length;
 
   const inputStyle: React.CSSProperties = {
     backgroundColor: theme.bgInput,
@@ -786,7 +804,7 @@ export default function TableScoutApp() {
         <nav className="flex flex-wrap items-center gap-2">
           {(
             [
-              ["concierge", `♛ All Spots (${visibleRestaurants.length})`, theme.accentGold],
+              ["concierge", `♛ All Spots (${openOnDate.length})`, theme.accentGold],
               ["newOpenings", `✨ New (${newFeedStatus === "loading" ? "…" : newOpeningsRoster.length})`, theme.accentPink],
               ["scouted", `⚡ Scouted (${scoutedRoster.length})`, theme.accentPink],
               ["myFeedback", `✎ My Tasting Log (${loggedCount})`, theme.accentPink],
@@ -897,7 +915,7 @@ export default function TableScoutApp() {
               <button
                 key={preset.id}
                 disabled={isScoutingOpenings}
-                onClick={() => triggerRealTimeScout(preset.query, preset.id)}
+                onClick={() => triggerRealTimeScout(preset.query, preset.id, preset.areas)}
                 style={{
                   backgroundColor: isRunningThis ? theme.accentPink : theme.bgInput,
                   color: isRunningThis ? theme.onAccent : theme.heroText,
@@ -925,25 +943,9 @@ export default function TableScoutApp() {
               onChange={(e) => setDate(e.target.value)}
               style={inputStyle}
               className="px-3 py-2 rounded-lg text-xs border"
-              aria-label="Reservation date"
+              aria-label="Date"
+              title="Hides places closed on this day and pre-fills OpenTable searches"
             />
-            <div className="flex gap-1.5" role="group" aria-label="Party size">
-              {[2, 3, 4, 6, 8].map((sz) => (
-                <button
-                  key={sz}
-                  onClick={() => setPartySize(sz)}
-                  aria-pressed={partySize === sz}
-                  style={{
-                    ...inputStyle,
-                    backgroundColor: partySize === sz ? theme.accentPink : theme.bgInput,
-                    color: partySize === sz ? theme.onAccent : theme.heroText,
-                  }}
-                  className="w-9 h-9 rounded-lg text-xs font-bold border"
-                >
-                  {sz}p
-                </button>
-              ))}
-            </div>
             <button
               onClick={() => setVipOnly(!vipOnly)}
               aria-pressed={vipOnly}
@@ -1133,9 +1135,10 @@ export default function TableScoutApp() {
       {/* Context strip */}
       {activeTab === "newOpenings" && (
         <p style={{ color: theme.textMuted }} className="max-w-6xl mx-auto text-xs -mt-4 mb-6">
-          Newly opened spots from Eater Boston, Boston.com and Boston Magazine, verified with Google Places (address,
-          hours, photos). Places Google can't match or lists as closed are dropped. Spots marked “Likely new” are a
-          fallback based on low review counts, shown only when news coverage is thin.
+          Newly opened spots in Boston, Cambridge, Somerville and Brookline from Eater Boston, Boston.com and Boston
+          Magazine, verified with Google Places (address, hours, photos). Places Google can't match or lists as closed
+          are dropped, and so are spots closed on {weekdayOf(date) ?? "the selected day"}. Spots marked “Likely new” are
+          a fallback based on low review counts, shown only when news coverage is thin.
         </p>
       )}
       {activeTab === "concierge" && (
@@ -1144,14 +1147,15 @@ export default function TableScoutApp() {
             ? moodMatchedNewCount > 0
               ? `✨ ${moodMatchedNewCount} newly opened spot${moodMatchedNewCount === 1 ? "" : "s"} matching “${selectedVibe}” blended in.`
               : `No newly opened spots match “${selectedVibe}” right now.`
-            : "Pick a mood to blend in matching newly opened spots."}
+            : `Showing all ${filtered.length} spots: your roster plus newly opened and scouted spots. Pick a mood to narrow it down.`}
+          {closedCount > 0 && ` ${closedCount} hidden because ${closedCount === 1 ? "it's" : "they're"} closed on ${weekdayOf(date)}.`}
         </p>
       )}
 
       {/* Cards */}
       <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6">
         {filtered.map((r) => {
-          const bookingUrl = getBookingUrl(r.platform, r.name, date, partySize);
+          const bookingUrl = getBookingUrl(r.platform, r.name, date);
           const myLog = feedbackMap[r.id];
 
           return (
@@ -1277,15 +1281,21 @@ export default function TableScoutApp() {
                   style={{ backgroundColor: theme.bgPanel, borderColor: `${theme.accentGold}40`, color: theme.panelText }}
                   className="border rounded-lg p-3.5 my-4 space-y-2 text-xs"
                 >
-                  <p style={{ color: theme.panelAccent }}>
-                    <strong>{r.platform}</strong> • Drop: {r.dropRule}
-                  </p>
-                  <p className="opacity-90">
-                    <strong>{r.isNewOpening ? "Why It's On Your Radar:" : "Insider Tip:"}</strong> {r.insiderTip}
-                  </p>
-                  <p style={{ color: theme.accentGold }} className="font-medium">
-                    <strong>Must-Order:</strong> {r.mustOrder.join(", ")}
-                  </p>
+                  {r.platform && r.dropRule && (
+                    <p style={{ color: theme.panelAccent }}>
+                      <strong>{r.platform}</strong> • Drop: {r.dropRule}
+                    </p>
+                  )}
+                  {r.insiderTip && (
+                    <p className="opacity-90">
+                      <strong>{r.isNewOpening ? "Why It's On Your Radar:" : "Insider Tip:"}</strong> {r.insiderTip}
+                    </p>
+                  )}
+                  {r.mustOrder.length > 0 && (
+                    <p style={{ color: theme.accentGold }} className="font-medium">
+                      <strong>Must-Order:</strong> {r.mustOrder.join(", ")}
+                    </p>
+                  )}
                   {r.address && (
                     <p>
                       <strong>Address:</strong> {r.address}
@@ -1294,7 +1304,7 @@ export default function TableScoutApp() {
                   {r.hours && r.hours.length > 0 && (
                     <details>
                       <summary className="cursor-pointer">
-                        <strong>Hours:</strong> {todaysHours(r.hours) ?? "See weekly hours"}
+                        <strong>Hours:</strong> {hoursOn(r.hours, date) ?? "See weekly hours"}
                         {r.openNow !== undefined && (
                           <span style={{ color: r.openNow ? theme.accentGold : theme.textMuted }} className="ml-2 font-semibold">
                             {r.openNow ? "• Open now" : "• Closed now"}
@@ -1339,21 +1349,13 @@ export default function TableScoutApp() {
                 style={{ borderColor: `${theme.accentGold}33` }}
                 className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t"
               >
-                <div className="flex gap-1.5 flex-wrap">
-                  {r.slots.map((slot) => (
-                    <a
-                      key={slot}
-                      href={bookingUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{ borderColor: `${theme.accentGold}44` }}
-                      className="px-2.5 py-1.5 rounded text-[11px] border hover:opacity-80"
-                    >
-                      {slot}
-                    </a>
-                  ))}
-                </div>
-
+                <span style={{ color: theme.textMuted }} className="text-[11px]">
+                  {r.platform === "OpenTable"
+                    ? "Opens an OpenTable search for this date"
+                    : r.platform
+                    ? `Search for ${r.platform} availability`
+                    : "Search for reservations"}
+                </span>
                 <a
                   href={bookingUrl}
                   target="_blank"
@@ -1361,7 +1363,7 @@ export default function TableScoutApp() {
                   style={{ backgroundColor: theme.ctaFill, color: theme.ctaText }}
                   className="px-4 py-2.5 rounded-lg text-xs font-bold whitespace-nowrap hover:opacity-90"
                 >
-                  Book {r.platform} ({partySize}p) ↗
+                  {r.platform ? `Find on ${r.platform} ↗` : "Find a table ↗"}
                 </a>
               </div>
             </div>

@@ -394,4 +394,4 @@ async function buildNewOpenings(): Promise<{ openings: ScoutedRestaurant[]; diag
 
 /** Cached for 6h so we don't hammer news sites or the Places API. */
 export { buildNewOpenings };
-export const getNewOpenings = unstable_cache(buildNewOpenings, ["news-openings-v2"], { revalidate: 21600 });
+export const getNewOpenings = unstable_cache(buildNewOpenings, ["news-openings-v3"], { revalidate: 21600 });
